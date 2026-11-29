@@ -59,7 +59,8 @@ export function UploadQueue() {
       }
 
       if (file.size > MAX_FILE_SIZE) {
-        errors.push(`"${file.name}" exceeds the 15MB limit.`);
+        const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+        errors.push(`"${file.name}" is ${sizeMb} MB and exceeds the 15 MB limit. Please compress or select a smaller file.`);
         return;
       }
 
@@ -67,7 +68,7 @@ export function UploadQueue() {
     });
 
     if (errors.length > 0) {
-      setValidationError(errors[0]);
+      setValidationError(errors.join(" | "));
     }
 
     if (validFiles.length > 0) {
@@ -163,16 +164,26 @@ export function UploadQueue() {
             )
           );
         } else {
+          const errMsg = res.error || "Analysis failed";
+          setValidationError(errMsg);
           setQueue((prev) =>
             prev.map((q) =>
               q.id === item.id
-                ? { ...q, status: "error", error: res.error || "Analysis failed" }
+                ? { ...q, status: "error", error: errMsg }
                 : q
             )
           );
         }
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : "Network error";
+        let msg = "Upload failed";
+        if (err instanceof Error) {
+          if (err.message.includes("413") || err.message.toLowerCase().includes("limit") || err.message.toLowerCase().includes("body")) {
+            msg = `File "${item.file.name}" exceeds the server upload limit. Please upload files under 15 MB.`;
+          } else {
+            msg = err.message;
+          }
+        }
+        setValidationError(msg);
         setQueue((prev) =>
           prev.map((q) =>
             q.id === item.id ? { ...q, status: "error", error: msg } : q

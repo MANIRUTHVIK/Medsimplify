@@ -182,6 +182,21 @@ export async function uploadAndAnalyzeReportAction(
   const isPdfExt = file.name.toLowerCase().endsWith(".pdf");
   const isImageExt = /\.(jpe?g|png|webp)$/i.test(file.name);
 
+  const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15MB
+  if (file.size > MAX_FILE_SIZE) {
+    const sizeInMb = (file.size / (1024 * 1024)).toFixed(2);
+    logger.error("uploadAndAnalyzeReportAction file size exceeded", null, {
+      userId: user.id,
+      filename: file.name,
+      fileSize: file.size,
+      maxAllowed: MAX_FILE_SIZE,
+    });
+    return {
+      success: false,
+      error: `File size limit exceeded: "${file.name}" is ${sizeInMb} MB. Maximum allowed size is 15 MB.`,
+    };
+  }
+
   if (!allowedTypes.includes(file.type) && !isImageExt && !isPdfExt) {
     logger.error("uploadAndAnalyzeReportAction unsupported file type", null, {
       userId: user.id,
